@@ -28,6 +28,7 @@ from job_hunter.adapters.successfactors_rmk_v2 import SuccessFactorsRmkV2Adapter
 from job_hunter.adapters.ultipro import UltiProAdapter
 from job_hunter.adapters.workday import WorkdayAdapter
 from job_hunter.config import CollectionConfig, CompanyConfig
+from job_hunter.location import evaluate_location
 from job_hunter.models import JobSummary, WorkArrangement
 from job_hunter.normalizer import parse_flexible_date
 from job_hunter.salary import evaluate_salary
@@ -1144,6 +1145,65 @@ async def test_workday_native_skips_malformed_rows_instead_of_failing_source():
         adapter = WorkdayAdapter(company, client, CollectionConfig(max_retries=0))
         with pytest.raises(SchemaError, match="only malformed"):
             await adapter.fetch_summaries()
+
+
+async def _workday_detail_location(info: dict):
+    list_url = "https://tenant.wd1.myworkdayjobs.com/wday/cxs/tenant/site/jobs"
+    respx.post(list_url).mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "total": 1,
+                "jobPostings": [
+                    {
+                        "title": "Engineer",
+                        "externalPath": "/job/Lodz/Engineer_JR-1",
+                        "jobId": "JR-1",
+                        "locationsText": "2 Locations",
+                        "postedOn": "Posted Today",
+                    }
+                ],
+            },
+        )
+    )
+    respx.get("https://tenant.wd1.myworkdayjobs.com/wday/cxs/tenant/site/job/Lodz/Engineer_JR-1").mock(
+        return_value=httpx.Response(200, json={"jobPostingInfo": {"jobDescription": "x", **info}})
+    )
+    company = CompanyConfig(
+        key="tenant",
+        company="Tenant",
+        adapter="workday",
+        config={"workday_native": True, "list_url": list_url},
+    )
+    async with httpx.AsyncClient() as client:
+        adapter = WorkdayAdapter(company, client, CollectionConfig(max_retries=0))
+        jobs = await adapter.fetch_summaries()
+        return await adapter.fetch_detail(jobs[0])
+
+
+@pytest.mark.asyncio
+@respx.mock
+@pytest.mark.parametrize(
+    ("additional", "eligible"),
+    [
+        (["Raleigh, North Carolina, United States"], True),  # Hitachi shape
+        (["US, TX, Austin"], True),  # Nvidia shape
+        (["Berlin, Germany"], False),  # no U.S. site anywhere: stays ineligible
+        ([], False),
+    ],
+)
+async def test_workday_native_additional_locations_decide_us_eligibility(additional, eligible):
+    """A "2 Locations" job whose primary site is abroad but which also hires in the U.S. used to be
+    rejected, because only `location`/`country` (the primary) reached evaluate_location."""
+    detail = await _workday_detail_location(
+        {
+            "location": "Lodz, Lodz, Poland",
+            "country": {"descriptor": "Poland"},
+            "additionalLocations": additional,
+        }
+    )
+    decision = evaluate_location(detail.location_raw, country=detail.country)
+    assert decision.us_eligible is eligible
 
 
 @pytest.mark.asyncio

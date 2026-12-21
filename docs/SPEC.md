@@ -182,7 +182,7 @@ for deadline / level / department, and what is wired (W) or still a suggestion (
 | Stellantis (ADP) | none | none | none: `organizationalUnits`, `workLocations`, `postingLocations` are empty on all 472 items |
 
 Status of the audit's suggestions: (1) Workday family facets to department: **done for GM only** (table above; the measurement is why the rest are off); (2) Nvidia/GM level rules: **no rule yet** (needs thresholds); Nvidia's Levels are stored as `salary_tiers`
-labels ("Level 4", "Level 5") and in the description; (3) Workday `additionalLocations` (Nvidia lists e.g.
+labels ("Level 4", "Level 5") and in the description; (3) **done**: `WorkdayAdapter.fetch_detail` appends Workday `additionalLocations` to the detail's `location_raw` (`; `-joined), so a non-U.S. primary site with a U.S. additional site is eligible (Hitachi: 20 jobs; none stay hidden, a job with no U.S. site anywhere stays ineligible). It applies to every Workday-native source, so re-run `search --companies <key> --refresh-details` for existing ones to apply it. Originally: Workday `additionalLocations` (Nvidia lists e.g.
 `["US, TX, Austin", "US, Remote"]` while the listing says "4 Locations") is captured in `extras` from the next run, so a
 later check can tell whether a non-US *primary* location is wrongly hiding US-eligible jobs (nothing changes until
 then); (4) **done**: `salary.py` groups every range in one pay passage (<= 300 chars apart, same hourly/annual kind;
@@ -387,6 +387,7 @@ that's a cost paid once per company, not per search.
 | dwave | D-Wave Quantum | rippling | Yes (`createdOn`, detail record only) | httpx only — Rippling ATS public board API (flat list + per-job record, §5.23); 37 jobs after merging per-location duplicate rows; every job's detail fetched; quantum-computing watchlist |
 | international | International Motors | icims_attract | Yes (`posted_date`, same value as the job page's JSON-LD `datePosted`) | httpx only — same iCIMS "Attract" `/api/jobs` widget as Rivian (§5.16); full description inline; pay from custom `tags6`/`tags7` via `pay_paths` (172 jobs, all US) |
 | mobileye | Mobileye | lever | Yes (`createdAt`) | httpx only — public Lever **EU** postings API (`api.eu.lever.co/v0/postings/mobileye`; the US host 404s), structured `country` + `workplaceType`; 166 jobs, only 2 U.S. (Detroit) at onboarding |
+| hitachi | Hitachi | workday | Yes (`startDate`; listing `postedOn` is relative text) | httpx only — careers.hitachi.com (Paradox) is a skin over a public unauthenticated Workday CXS API (`hitachi.wd1.myworkdayjobs.com`, site `hitachi`) found via the sample job's apply link. The unfiltered catalog (~4,270) hits the tenant's 2,000-result cap (Nvidia's trap), so `applied_facets` pins `locationCountry` to United States of America (743 jobs; verified as a real filter, 2000 vs 743 vs 431 for keyword `robot`). Multi-location jobs whose *primary* site is non-U.S. (e.g. Lodz, Poland) but which also list a U.S. site in `additionalLocations` are eligible (20 of 743 at onboarding; see §3.5 item 3) |
 
 Adapter mix (84 entries): workday ×16, greenhouse ×13, successfactors_rmk ×8, ashby ×6, oracle_hcm ×5,
 lever ×4, eightfold ×4, unsupported ×4, html_paginated ×3, phenom ×2, adp_recruiting ×2, stealth_html ×2,
