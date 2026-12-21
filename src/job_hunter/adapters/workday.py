@@ -188,9 +188,21 @@ class WorkdayAdapter(ConfigurableJsonAdapter):
         # Indian postings' "location" field is a bare "<Region>, IN" with nothing else to
         # text-match against.
         country = stringify((info.get("country") or {}).get("descriptor"))
+        # A multi-location posting ("2 Locations" in the listing) states only its primary site in
+        # `location`/`country`; the rest are in `additionalLocations`. Without them a job whose
+        # primary site is abroad but which also hires in the U.S. (Hitachi: Lodz, Poland +
+        # Raleigh, North Carolina) is rejected as non-U.S. Appending them lets evaluate_location's
+        # existing "U.S. text overrides a non-U.S. primary country" rule see them; a job with no
+        # U.S. entry anywhere stays ineligible.
+        location = stringify(info.get("location"))
+        extra_sites = [
+            site for raw in (info.get("additionalLocations") or []) if (site := stringify(raw))
+        ]
+        if extra_sites:
+            location = "; ".join(filter(None, [location, *extra_sites]))
         return JobDetail(
             description=stringify(info.get("jobDescription")),
-            location_raw=stringify(info.get("location")),
+            location_raw=location,
             country=country,
             employment_type=stringify(info.get("timeType")),
             # startDate is an absolute date, more precise than the summary's relative postedOn text.

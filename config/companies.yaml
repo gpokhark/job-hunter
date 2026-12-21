@@ -2550,3 +2550,24 @@ companies:
         employment_type: categories.commitment
         work_arrangement: workplaceType
         posted_at: createdAt
+  - key: hitachi
+    company: Hitachi
+    adapter: workday
+    platform: workday
+    config:
+      # careers.hitachi.com (Paradox-branded) is only a front end. The sample job's real apply
+      # link (hitachi.wd1.myworkdayjobs.com, site `hitachi`, Industrial VLM & Knowledge AI Intern
+      # R0156118) shows the real backend: a public, unauthenticated Workday CXS API, same shape
+      # as GM/Toyota/Caterpillar. Plain httpx, no cookies.
+      # The unfiltered catalog is ~4,270 jobs worldwide but the tenant's search hard-caps at
+      # 2,000 (same trap as Nvidia), so `applied_facets` pins the `locationCountry` facet to
+      # "United States of America" (743 jobs at onboarding). Verified as a real filter: the
+      # unfiltered, robot-keyword and U.S.-facet queries give 2000/431/743 different results.
+      # A job located in several countries carries one facet entry per location, so it still
+      # matches; the listing shows "2 Locations", and the detail's location resolves it.
+      # public_base_url is the candidate-facing host (CXS returns raw JSON when opened).
+      workday_native: true
+      list_url: https://hitachi.wd1.myworkdayjobs.com/wday/cxs/hitachi/hitachi/jobs
+      public_base_url: https://hitachi.wd1.myworkdayjobs.com/en-US/hitachi/
+      applied_facets:
+        locationCountry: [bc33aa3152ec42d4995f4791a106ed09]
